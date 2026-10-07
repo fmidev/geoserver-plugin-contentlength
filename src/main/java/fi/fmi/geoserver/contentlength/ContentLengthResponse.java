@@ -1,9 +1,9 @@
 package fi.fmi.geoserver.contentlength;
 
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import javax.servlet.http.HttpServletResponse;
 import org.geoserver.ows.Request;
 import org.geoserver.ows.Response;
 import org.geoserver.platform.Operation;
@@ -28,6 +28,13 @@ class ContentLengthResponse extends Response {
     private byte[] content;
     /** Content-Length of the output stream. Negative value means that the length has not been set. */
     private int contentLength = -1;
+
+    // Capture metadata before write() can dispose the operation result.
+    private String mimeType;
+    private String charset;
+    private String disposition;
+    private String attachmentFileName;
+    private String[][] headers;
 
     /**
      * Set the output stream content into the byte array.
@@ -97,12 +104,18 @@ class ContentLengthResponse extends Response {
         // Content-Length header is forced into HttpServletResponse
         // if the header does not already exist.
         if (null != request
+                && !request.isSOAP()
                 && null != operation
                 && null != result
                 && null != response
                 && response.canHandle(operation)) {
             final HttpServletResponse httpResponse = request.getHttpResponse();
             if (null != httpResponse && !httpResponse.containsHeader(CONTENT_LENGTH_HEADER)) {
+                mimeType = response.getMimeType(result, operation);
+                charset = response.getCharset(operation);
+                disposition = response.getPreferredDisposition(result, operation);
+                attachmentFileName = response.getAttachmentFileName(result, operation);
+                headers = response.getHeaders(result, operation);
                 // Framework uses the result object for the outputstream content.
                 // Handle stream content to get the content length for the response.
                 setContent(operation, result, response);
@@ -149,7 +162,12 @@ class ContentLengthResponse extends Response {
 
     /** See parent {org.geoserver.ows.Response} class for function description. */
     public String getMimeType(Object value, Operation operation) throws ServiceException {
-        return response.getMimeType(value, operation);
+        return contentLength >= 0 ? mimeType : response.getMimeType(value, operation);
+    }
+
+    @Override
+    public String getCharset(Operation operation) {
+        return contentLength >= 0 ? charset : response.getCharset(operation);
     }
 
     /**
@@ -165,7 +183,7 @@ class ContentLengthResponse extends Response {
      */
     public String[][] getHeaders(Object value, Operation operation) throws ServiceException {
         // Get headers from the wrapped response.
-        String[][] headers = response.getHeaders(value, operation);
+        String[][] headers = contentLength >= 0 ? this.headers : response.getHeaders(value, operation);
         if (contentLength >= 0) {
             // Content length header needs to be added.
             if (null == headers) {
@@ -210,11 +228,11 @@ class ContentLengthResponse extends Response {
 
     /** See parent {org.geoserver.ows.Response} class for function description. */
     public String getPreferredDisposition(Object value, Operation operation) {
-        return response.getPreferredDisposition(value, operation);
+        return contentLength >= 0 ? disposition : response.getPreferredDisposition(value, operation);
     }
 
     /** See parent {org.geoserver.ows.Response} class for function description. */
     public String getAttachmentFileName(Object value, Operation operation) {
-        return response.getAttachmentFileName(value, operation);
+        return contentLength >= 0 ? attachmentFileName : response.getAttachmentFileName(value, operation);
     }
 }
