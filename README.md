@@ -28,7 +28,7 @@ and plugin version information in *pom.xml* file and recompile the plugin for ne
 GS3 development
 ===============
 
-The current branch targets GeoServer 3.1.0-SNAPSHOT and Jakarta Servlet.
+The current branch targets GeoServer 3.0.1 and Jakarta Servlet.
 Build with Java 21 and Maven 3.9 or newer. GeoServer snapshot dependencies must
 be available in the local Maven repository or the configured snapshot repository.
 Run `mvn clean package` to execute the tests and build the plugin and source JARs.
